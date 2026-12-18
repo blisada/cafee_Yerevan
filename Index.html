@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Меню кофейни</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f5f3ef;
+      color: #1f1b18;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+      display: flex;
+      flex-direction: column;
+    }
+    .card-bg {
+      height: 160px;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-color: #e6dfd7;
+      position: relative;
+    }
+    .badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(20, 20, 20, 0.72);
+      color: #fff;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 999px;
+    }
+    .card-body {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+    .price-row {
+      margin-top: auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 8px 14px;
+      background: #2b7de9;
+      color: #fff;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <h2>Меню кофейни</h2>
+  <div id="menu" class="grid"></div>
+
+  <script>
+    const ITEMS = [
+      { id: "esp", name: "Эспрессо", badge: "Классика", price: 900, desc: "Плотная крема и насыщенный вкус", img: "images/espresso.jpeg" },
+      { id: "cap", name: "Капучино", badge: "Хит", price: 1400, desc: "Нежная молочная пенка и латте-арт", img: "images/cappuccino.jpeg" },
+      { id: "raf", name: "Раф ванильный", badge: "Хит", price: 1700, desc: "Сливки, эспрессо и натуральная ваниль", img: "images/raf.jpeg" },
+      { id: "cr", name: "Круассан с миндалем", badge: "Выпечка", price: 1300, desc: "Хрустящее тесто и лепестки миндаля", img: "images/croissant.jpeg" }
+    ];
+
+    const cart = new Map();
+    const menuEl = document.getElementById("menu");
+
+    function applyBackgroundImages(root = document) {
+      root.querySelectorAll("[data-bg]").forEach((el) => {
+        const url = el.getAttribute("data-bg");
+        if (!url) return;
+        const safeUrl = encodeURI(url).replace(/'/g, "%27");
+        el.style.backgroundImage = `url('${safeUrl}')`;
+      });
+    }
+
+    function renderMenu() {
+      menuEl.innerHTML = ITEMS.map((item) => `
+        <article class="card">
+          <div class="card-bg" data-bg="${item.img}" role="img" aria-label="${item.name}">
+            <span class="badge">${item.badge}</span>
+          </div>
+          <div class="card-body">
+            <strong>${item.name}</strong>
+            <small>${item.desc}</small>
+            <div class="price-row">
+              <span>${item.price.toLocaleString("ru-RU")} AMD</span>
+              <button type="button" data-add="${item.id}">Добавить</button>
+            </div>
+          </div>
+        </article>
+      `).join("");
+
+      applyBackgroundImages(menuEl);
+    }
+
+    menuEl.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-add]");
+      if (!btn) return;
+      const item = ITEMS.find((x) => x.id === btn.dataset.add);
+      if (!item) return;
+      const current = cart.get(item.id) || { ...item, qty: 0 };
+      current.qty += 1;
+      cart.set(item.id, current);
+
+      if (window.Telegram?.WebApp) {
+        const tg = window.Telegram.WebApp;
+        tg.MainButton.setText(`Оформить (${[...cart.values()].reduce((s, x) => s + x.qty, 0)})`);
+        tg.MainButton.show();
+      }
+    });
+
+    if (window.Telegram?.WebApp) {
+      const tg = window.Telegram.WebApp;
+      tg.ready();
+      tg.MainButton.onClick(() => {
+        const items = [...cart.values()].map(({ name, qty, price }) => ({ name, qty, price }));
+        const total = items.reduce((sum, x) => sum + x.qty * x.price, 0);
+        tg.sendData(JSON.stringify({ type: "menu_order", items, total }));
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", renderMenu);
+  </script>
+</body>
+</html>
